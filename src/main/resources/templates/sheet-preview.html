@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Kiểm tra ô điểm danh</title>
+    <link rel="stylesheet" th:href="@{/preview.css}">
+</head>
+<body>
+<main class="page">
+    <header class="heading">
+        <p class="eyebrow">Điểm danh · Phase 1</p>
+        <h1>Kiểm tra ô điểm danh</h1>
+        <p>Đối chiếu mã sinh viên và họ tên để xem ô sẽ được cập nhật cho slot đã chọn.</p>
+    </header>
+
+    <div class="workspace">
+        <section class="panel" aria-labelledby="lookup-title">
+            <h2 id="lookup-title">Tìm ô check-in</h2>
+            <form class="lookup" th:action="@{/preview/find}" method="post">
+                <label>Mã sinh viên
+                    <input name="studentId" required maxlength="40" th:value="${studentId}"
+                           th:placeholder="${sample ? 'SV001' : 'Mã có trong danh sách'}" autocomplete="off">
+                </label>
+                <label>Họ và tên
+                    <input name="fullName" required maxlength="150" th:value="${fullName}"
+                           th:placeholder="${sample ? 'Sinh viên Mẫu Một' : 'Họ tên như trong Sheet'}" autocomplete="off">
+                </label>
+                <label>Slot
+                    <select name="slot">
+                        <option th:each="item : ${slots}" th:value="${item.name}"
+                                th:text="${item.name}" th:selected="${item.name == (selectedSlot ?: 'Slot3')}">Slot3</option>
+                    </select>
+                </label>
+                <button type="submit">Kiểm tra ô</button>
+            </form>
+
+            <p th:if="${lookupError}" th:text="${lookupError}" class="feedback error" role="alert"></p>
+            <section th:if="${match}" class="feedback success" aria-labelledby="result-title">
+                <div class="result-heading">
+                    <h3 id="result-title">Ô check-in tương ứng</h3>
+                    <strong class="cell" th:text="${match.address}">E2</strong>
+                </div>
+                <p th:text="|${match.student.id} · ${match.student.fullName}|"></p>
+                <p class="detail" th:text="|${match.slot.name} · Cột ${match.slot.column} · Dòng ${match.student.row}|"></p>
+                <p class="detail">Khi check-in thật, ô này sẽ nhận giá trị TRUE.</p>
+            </section>
+        </section>
+
+        <section class="panel sheet-panel" aria-labelledby="data-title">
+            <div class="data-heading">
+                <h2 id="data-title">Dữ liệu bảng tính</h2>
+                <span class="source" th:text="${sourceLabel}">Dữ liệu mẫu</span>
+            </div>
+            <p class="count" th:text="|${studentCount} sinh viên · ${slots.size()} slot|"></p>
+            <p class="detail" th:if="${sample}">
+                Thử với <strong>SV001</strong>, <strong>Sinh viên Mẫu Một</strong> và <strong>Slot3</strong>.
+            </p>
+            <p th:if="${googleReadError}" th:text="${googleReadError}" class="feedback error" role="alert"></p>
+            <p class="detail">Có thể nạp file CSV để thử một phiên bản khác của danh sách.</p>
+            <form class="import" th:action="@{/preview/import}" method="post" enctype="multipart/form-data">
+                <label>File CSV
+                    <input type="file" name="file" accept=".csv,text/csv" required>
+                </label>
+                <button type="submit" class="secondary">Nạp CSV</button>
+            </form>
+            <p th:if="${importError}" th:text="${importError}" class="feedback error" role="alert"></p>
+            <form th:if="${hasImportedCsv}" th:action="@{/preview/reset}" method="post" class="reset">
+                <button type="submit" class="link-button">Quay lại danh sách mặc định</button>
+            </form>
+            <p class="note">Trang thử chỉ đọc dữ liệu. Kết quả chưa được ghi vào Google Sheets.</p>
+        </section>
+    </div>
+    <p><a class="text-link" th:href="@{/admin}">Mở trang quản trị QR</a></p>
+</main>
+</body>
+</html>

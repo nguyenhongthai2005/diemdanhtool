@@ -1,0 +1,13 @@
+services:
+  app:
+    environment:
+      ATTENDANCE_WRITE_MODE: google
+      ATTENDANCE_SHEET_ID: ${ATTENDANCE_SHEET_ID:?Set ATTENDANCE_SHEET_ID}
+      SHEET_PREVIEW_ID: ${ATTENDANCE_SHEET_ID:?Set ATTENDANCE_SHEET_ID}
+      GOOGLE_APPLICATION_CREDENTIALS: /run/secrets/google-sheets-key
+    secrets:
+      - google-sheets-key
+
+secrets:
+  google-sheets-key:
+    file: ${ATTENDANCE_GOOGLE_KEY_FILE:?Set ATTENDANCE_GOOGLE_KEY_FILE}

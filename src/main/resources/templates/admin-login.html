@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Đăng nhập Admin · Điểm danh</title>
+    <link rel="stylesheet" th:href="@{/preview.css}">
+</head>
+<body>
+<main class="page account-page">
+    <section class="panel" aria-labelledby="login-title">
+        <p class="eyebrow">Điểm danh · Quản trị</p>
+        <h1 id="login-title">Đăng nhập Admin</h1>
+        <p th:if="${param.error}" class="feedback error" role="alert">Tên đăng nhập hoặc mật khẩu chưa đúng.</p>
+        <p th:if="${param.limited}" class="feedback error" role="alert">Bạn đã thử quá nhiều lần. Hãy đợi một phút.</p>
+        <p th:if="${param.expired}" class="feedback error" role="alert">Phiên cũ đã hết hiệu lực. Hãy đăng nhập lại.</p>
+        <p th:if="${param.created}" class="feedback success" role="status">Đã tạo tài khoản. Bạn có thể đăng nhập ngay.</p>
+        <p th:if="${param.passwordChanged}" class="feedback success" role="status">Đã đổi mật khẩu. Hãy đăng nhập bằng mật khẩu mới.</p>
+        <p th:if="${param.logout}" class="feedback success" role="status">Bạn đã đăng xuất.</p>
+        <form class="account-form" th:action="@{/login}" method="post">
+            <label>Tên đăng nhập
+                <input name="username" autocomplete="username" maxlength="32" required>
+            </label>
+            <label>Mật khẩu
+                <input type="password" name="password" autocomplete="current-password" maxlength="72" required>
+            </label>
+            <button type="submit">Đăng nhập</button>
+        </form>
+        <p th:if="${setupAvailable}" class="note">
+            <a class="text-link" th:href="@{/admin/setup}">Thiết lập tài khoản lần đầu</a>
+        </p>
+    </section>
+</main>
+</body>
+</html>

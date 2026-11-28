@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Điểm danh</title>
+    <link rel="stylesheet" th:href="@{/preview.css}">
+    <script th:src="@{/location.js}" defer></script>
+</head>
+<body>
+<main class="page">
+    <header class="heading">
+        <p class="eyebrow">Điểm danh</p>
+        <h1 th:text="${attendanceSession != null ? attendanceSession.slot : 'Buổi điểm danh'}"></h1>
+    </header>
+    <section class="panel narrow" th:if="${checkInResult}" aria-labelledby="check-in-result">
+        <h2 id="check-in-result" role="status" th:text="${checkInResult}"></h2>
+        <p th:if="${demoMode}">Đây là bản thử. Google Sheets chưa được cập nhật.</p>
+    </section>
+    <section class="panel narrow" th:if="${checkInResult == null && !open}" aria-labelledby="closed-title">
+        <h2 id="closed-title" th:text="${missingQr == true ? 'Link điểm danh thiếu mã buổi' : 'Buổi điểm danh đã đóng hoặc không tồn tại'}"></h2>
+        <p>Hãy quét mã QR của buổi đang mở trên màn hình người phụ trách.</p>
+    </section>
+    <section class="panel narrow" th:if="${checkInResult == null && open && !allowed}" aria-labelledby="location-title">
+        <h2 id="location-title">Cho phép vị trí để mở form</h2>
+        <p>Trang lấy vị trí hiện tại của điện thoại để kiểm tra bạn có đang trong vùng điểm danh.</p>
+        <form id="student-location" th:action="@{/check-in/{id}/location(id=${attendanceId})}" method="post">
+            <input type="hidden" name="latitude">
+            <input type="hidden" name="longitude">
+            <input type="hidden" name="accuracy">
+            <button type="button" data-location-button>Cho phép vị trí</button>
+            <p class="detail" data-location-status role="status"></p>
+        </form>
+        <div th:if="${locationError}" class="feedback error" role="alert">
+            <strong th:text="${locationError}"></strong>
+            <p th:if="${locationDetails}" th:text="${locationDetails}"></p>
+        </div>
+        <noscript><p>Bật JavaScript để trình duyệt có thể xin quyền vị trí.</p></noscript>
+    </section>
+    <section class="panel narrow" th:if="${checkInResult == null && allowed}" aria-labelledby="details-title">
+        <p class="eyebrow" role="status">Đã xác nhận trong vùng điểm danh</p>
+        <h2 id="details-title">Thông tin sinh viên</h2>
+        <form class="lookup" th:action="@{/check-in/{id}/submit(id=${attendanceId})}" method="post">
+            <label>Mã sinh viên
+                <input name="studentId" th:value="${studentId}" maxlength="40" autocomplete="off" required>
+            </label>
+            <label>Họ và tên
+                <input name="fullName" th:value="${fullName}" maxlength="150" autocomplete="name" required>
+            </label>
+            <button type="submit" class="form-submit">Check-in</button>
+        </form>
+        <p th:if="${checkInError}" th:text="${checkInError}" class="feedback error" role="alert"></p>
+        <p th:if="${demoMode}" class="note">Bản thử dùng để kiểm tra luồng gửi form. Kết quả chưa ghi vào Google Sheets.</p>
+    </section>
+</main>
+</body>
+</html>

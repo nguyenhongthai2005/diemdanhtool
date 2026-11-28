@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Theo dõi điểm danh</title>
+    <link rel="stylesheet" th:href="@{/preview.css}">
+</head>
+<body>
+<main class="page">
+    <header class="heading">
+        <p class="eyebrow">Điểm danh · Quản trị</p>
+        <h1>Theo dõi điểm danh</h1>
+        <p>Đối chiếu sinh viên, thời gian check-in và trạng thái cập nhật theo slot.</p>
+        <nav class="admin-nav" aria-label="Quản trị điểm danh">
+            <a th:href="@{/admin}">Mở buổi và QR</a>
+            <a th:href="@{/admin/attendance}" aria-current="page">Theo dõi điểm danh</a>
+            <a th:href="@{/admin/account}">Đổi mật khẩu</a>
+            <form th:action="@{/logout}" method="post">
+                <button class="link-button" type="submit">Đăng xuất</button>
+            </form>
+        </nav>
+    </header>
+
+    <section class="panel" aria-label="Lọc danh sách">
+        <form class="dashboard-filter" th:action="@{/admin/attendance}" method="get">
+            <label>Slot
+                <select name="slot">
+                    <option th:each="option : ${slots}" th:value="${option}" th:text="${option}"
+                            th:selected="${option == slot}"></option>
+                </select>
+            </label>
+            <label>Trạng thái
+                <select name="status">
+                    <option value="ALL" th:selected="${status == 'ALL'}">Tất cả</option>
+                    <option value="SYNCED" th:selected="${status == 'SYNCED'}"
+                            th:text="${demoMode ? 'Ghi nhận thử' : 'Đã cập nhật Sheet'}"></option>
+                    <option value="PENDING" th:selected="${status == 'PENDING'}">Chờ đồng bộ</option>
+                    <option value="REVIEW" th:selected="${status == 'REVIEW'}">Cần đối chiếu</option>
+                    <option value="MISSING" th:selected="${status == 'MISSING'}">Chưa check-in</option>
+                </select>
+            </label>
+            <button type="submit">Xem danh sách</button>
+            <a class="text-link" th:href="@{/admin/attendance(slot=${slot},status=${status},refresh=true)}">Làm mới</a>
+        </form>
+        <p th:if="${demoMode}" class="note">Chế độ thử lưu vào MySQL.</p>
+        <p th:if="${error}" th:text="${error}" class="feedback error" role="alert"></p>
+    </section>
+
+    <section th:if="${dashboard}" class="dashboard-results" aria-labelledby="slot-summary">
+        <div class="data-heading dashboard-heading">
+            <h2 id="slot-summary" th:text="${slot}"></h2>
+            <p class="detail" th:if="${dashboard.source}">
+                <a class="text-link" th:href="${dashboard.source.url}" th:text="${dashboard.source.fileTitle}"
+                   target="_blank" rel="noopener noreferrer"></a>
+                <span th:text="| · Tab ${dashboard.source.tabTitle}|"></span>
+            </p>
+        </div>
+        <p th:if="${dashboard.cachedRoster}" class="feedback error" role="status">
+            Google Sheets tạm thời chưa phản hồi. Danh sách lớp đang lấy từ bản lưu gần nhất.
+        </p>
+        <dl class="dashboard-metrics">
+            <div><dt>Đã check-in</dt><dd th:text="|${dashboard.received()} / ${dashboard.rows.size()}|"></dd></div>
+            <div><dt th:text="${demoMode ? 'Ghi nhận thử' : 'Đã cập nhật Sheet'}"></dt><dd th:text="${dashboard.synced}"></dd></div>
+            <div><dt>Chờ đồng bộ</dt><dd th:text="${dashboard.pending}"></dd></div>
+            <div><dt>Chưa check-in</dt><dd th:text="${dashboard.missing}"></dd></div>
+        </dl>
+        <p th:if="${dashboard.review > 0}" class="feedback error" role="status"
+           th:text="|${dashboard.review} lượt cần đối chiếu với danh sách lớp.|"></p>
+
+        <div class="panel table-panel">
+            <p th:if="${rows.isEmpty()}" class="empty-state">Không có sinh viên ở trạng thái đã chọn.</p>
+            <div th:unless="${rows.isEmpty()}" class="table-scroll" tabindex="0" role="region" aria-label="Bảng sinh viên">
+                <table class="attendance-table">
+                    <thead>
+                    <tr>
+                        <th scope="col">MSSV</th>
+                        <th scope="col">Họ và tên</th>
+                        <th scope="col">Trạng thái</th>
+                        <th scope="col">Giờ check-in</th>
+                        <th scope="col">Địa chỉ gần đúng</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="row : ${rows}">
+                        <th scope="row" th:text="${row.student.id}"></th>
+                        <td th:text="${row.student.fullName}"></td>
+                        <td th:switch="${row.status}">
+                            <span class="attendance-state synced" th:case="'SYNCED'"
+                                  th:text="${demoMode ? 'Ghi nhận thử' : row.time == null ? 'Đã có trong Sheet' : 'Đã cập nhật Sheet'}"></span>
+                            <span class="attendance-state pending" th:case="'PENDING'">Chờ đồng bộ</span>
+                            <span class="attendance-state review" th:case="'REVIEW'">Cần đối chiếu</span>
+                            <span class="attendance-state" th:case="'MISSING'">Chưa check-in</span>
+                        </td>
+                        <td th:text="${row.time ?: '—'}"></td>
+                        <td th:text="${row.address ?: '—'}"></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <p class="detail">Địa chỉ hiển thị theo khu vực gần vị trí check-in. <a class="text-link" href="https://www.geonames.org/export">Dữ liệu GeoNames</a></p>
+    </section>
+</main>
+</body>
+</html>

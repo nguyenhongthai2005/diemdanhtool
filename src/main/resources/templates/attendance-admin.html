@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Quản lý buổi điểm danh</title>
+    <link rel="stylesheet" th:href="@{/preview.css}">
+</head>
+<body>
+<main class="page">
+    <header class="heading">
+        <p class="eyebrow">Điểm danh · Quản trị</p>
+        <h1>Buổi điểm danh</h1>
+        <p>Chọn slot, đặt vùng điểm danh và chia sẻ một QR trong suốt buổi.</p>
+        <nav class="admin-nav" aria-label="Quản trị điểm danh">
+            <a th:href="@{/admin}" aria-current="page">Mở buổi và QR</a>
+            <a th:href="@{/admin/attendance}">Theo dõi điểm danh</a>
+            <a th:href="@{/admin/account}">Đổi mật khẩu</a>
+            <form th:action="@{/logout}" method="post">
+                <button class="link-button" type="submit">Đăng xuất</button>
+            </form>
+        </nav>
+    </header>
+    <div class="admin-workspace">
+    <section class="panel" th:if="${active == null}" aria-labelledby="open-title">
+        <h2 id="open-title">Mở buổi</h2>
+        <form class="session-form" th:action="@{/admin/sessions}" method="post">
+            <label>Slot
+                <select name="slot">
+                    <option th:each="slot : ${slots}" th:value="${slot}" th:text="${slot}"
+                            th:selected="${slot == selectedSlot}"></option>
+                </select>
+            </label>
+            <label>Thời lượng (phút)
+                <input type="number" name="minutes" th:value="${minutes ?: 15}" min="1" max="120" required>
+            </label>
+            <div class="coordinates-picker">
+                <label>Tọa độ lớp từ Google Maps
+                    <input type="text" name="mapCoordinates" th:value="${mapCoordinates}"
+                           placeholder="16.043833, 108.209389" maxlength="90" required
+                           autocomplete="off" aria-describedby="coordinates-help">
+                </label>
+                <p id="coordinates-help" class="detail">
+                    Trong <a class="text-link" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer">Google Maps</a>,
+                    bấm chuột phải vào vị trí lớp, rồi bấm vào cặp tọa độ để sao chép.
+                </p>
+            </div>
+            <label>Bán kính (m)
+                <input type="number" name="radius" th:value="${radius ?: maxRadius}"
+                       th:min="${minRadius}" th:max="${maxRadius}" required>
+            </label>
+            <div class="coordinates-picker">
+                <label>Link HTTPS của tunnel
+                    <input type="url" name="publicOrigin" th:value="${publicOrigin}" maxlength="253"
+                           placeholder="https://ten-tunnel.trycloudflare.com" autocomplete="off"
+                           aria-describedby="tunnel-help">
+                </label>
+                <p id="tunnel-help" class="detail">Dán link gốc để QR mở được trên điện thoại. Để trống nếu thử trên máy này.</p>
+            </div>
+            <button type="submit" class="form-submit">Mở buổi và tạo QR</button>
+        </form>
+        <p th:if="${error}" th:text="${error}" class="feedback error" role="alert"></p>
+    </section>
+    <section class="panel" th:if="${active}" aria-labelledby="qr-title">
+        <div class="data-heading">
+            <h2 id="qr-title" th:text="|${active.slot} đang mở|"></h2>
+            <span class="source" th:text="|Đóng lúc ${closingTime}|"></span>
+        </div>
+        <p class="detail" th:text="|Tâm trên bản đồ ${mapCenter} · Bán kính ${active.radius} m|"></p>
+        <img class="qr" width="320" height="320" th:src="${qrImage}" th:alt="|QR điểm danh ${active.slot}|">
+        <p><a class="text-link" th:href="${checkInUrl}">Mở link check-in để thử</a></p>
+        <p class="detail url" th:text="${checkInUrl}"></p>
+        <form th:action="@{/admin/sessions/{id}/close(id=${active.id})}" method="post">
+            <button class="secondary" type="submit">Đóng buổi</button>
+        </form>
+        <p th:if="${error}" th:text="${error}" class="feedback error" role="alert"></p>
+    </section>
+    <section class="panel sheet-overview" aria-labelledby="sheet-source-title">
+        <div class="data-heading">
+            <h2 id="sheet-source-title">Google Sheets</h2>
+            <span class="source" th:if="${sheetConnection}"
+                  th:text="${sheetConnection.cached ? 'Dùng dữ liệu đã lưu' : 'Đọc được danh sách'}"></span>
+        </div>
+        <p th:if="${demoMode}" class="detail">Chế độ thử dùng dữ liệu mô phỏng.</p>
+        <p th:unless="${demoMode}" class="detail">Đang ghi check-in vào Google Sheets.</p>
+        <p th:if="${sheetError}" th:text="${sheetError}" class="feedback error" role="alert"></p>
+        <div th:if="${sheetConnection}">
+            <h3 th:if="${sheetConnection.source}" th:text="${sheetConnection.source.fileTitle}"></h3>
+            <p class="detail">
+                <span th:if="${sheetConnection.source}" th:text="|Tab ${sheetConnection.source.tabTitle} · |"></span>
+                <span th:text="|${sheetConnection.studentCount} sinh viên|"></span>
+            </p>
+            <p th:if="${sheetConnection.source}">
+                <a class="text-link" th:href="${sheetConnection.source.url}" target="_blank"
+                   rel="noopener noreferrer">Mở file Google Sheets</a>
+            </p>
+        </div>
+        <div class="sheet-actions">
+            <a class="text-link" th:unless="${demoMode}" th:href="@{/admin(refresh=true)}">Kiểm tra lại kết nối</a>
+            <a class="text-link" th:href="@{/}">Kiểm tra ô điểm danh</a>
+        </div>
+    </section>
+    </div>
+</main>
+</body>
+</html>

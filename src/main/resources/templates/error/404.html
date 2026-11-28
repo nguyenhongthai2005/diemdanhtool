@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Không tìm thấy trang</title>
+    <link rel="stylesheet" th:href="@{/preview.css}">
+</head>
+<body>
+<main class="page">
+    <section class="panel narrow" aria-labelledby="not-found-title">
+        <h1 id="not-found-title">Không tìm thấy trang</h1>
+        <p class="detail url" th:if="${path}" th:text="${path}"></p>
+        <p>Nếu bạn đang điểm danh, hãy mở lại link từ mã QR của buổi.</p>
+        <p><a class="text-link" th:href="@{/admin}">Về trang quản trị</a></p>
+    </section>
+</main>
+</body>
+</html>

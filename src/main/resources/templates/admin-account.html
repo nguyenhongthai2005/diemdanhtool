@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Đổi mật khẩu Admin</title>
+    <link rel="stylesheet" th:href="@{/preview.css}">
+</head>
+<body>
+<main class="page account-page">
+    <section class="panel" aria-labelledby="account-title">
+        <p class="eyebrow">Điểm danh · Quản trị</p>
+        <h1 id="account-title">Đổi mật khẩu Admin</h1>
+        <p class="detail" th:text="|Tài khoản ${adminUsername}|"></p>
+        <p th:if="${param.limited}" class="feedback error" role="alert">Bạn đã thử quá nhiều lần. Hãy đợi một phút.</p>
+        <p th:if="${error}" th:text="${error}" class="feedback error" role="alert"></p>
+        <form class="account-form" th:action="@{/admin/account/password}" method="post">
+            <label>Mật khẩu hiện tại
+                <input type="password" name="currentPassword" autocomplete="current-password" maxlength="72" required>
+            </label>
+            <label>Mật khẩu mới
+                <input type="password" name="password" autocomplete="new-password"
+                       minlength="12" maxlength="72" required aria-describedby="password-help">
+            </label>
+            <p id="password-help" class="detail">Dùng ít nhất 12 ký tự. App sẽ yêu cầu đăng nhập lại sau khi đổi.</p>
+            <label>Nhập lại mật khẩu mới
+                <input type="password" name="confirmation" autocomplete="new-password"
+                       minlength="12" maxlength="72" required>
+            </label>
+            <button type="submit">Lưu mật khẩu mới</button>
+        </form>
+        <p class="note"><a class="text-link" th:href="@{/admin}">Về trang Admin</a></p>
+    </section>
+</main>
+</body>
+</html>
