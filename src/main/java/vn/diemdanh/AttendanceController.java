@@ -4,12 +4,17 @@ import com.google.zxing.BarcodeFormat;
 import com.google.zxing.MultiFormatWriter;
 import com.google.zxing.WriterException;
 import com.google.zxing.client.j2se.MatrixToImageWriter;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.CookieValue;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -21,6 +26,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.net.URI;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -33,6 +39,7 @@ import java.util.UUID;
 class AttendanceController {
     private static final Logger LOG = LoggerFactory.getLogger(AttendanceController.class);
     private static final String GRANT = "attendanceLocationGrant";
+    private static final String BROWSER_COOKIE = "attendance_browser";
     private static final String LAST_PUBLIC_ORIGIN = "attendancePublicOrigin";
     private static final DateTimeFormatter LOCAL_TIME = DateTimeFormatter.ofPattern("HH:mm")
             .withZone(ZoneId.of("Asia/Ho_Chi_Minh"));
@@ -131,7 +138,10 @@ class AttendanceController {
     }
 
     @GetMapping({"/check-in/{id}", "/check-in/{id}/"})
-    String checkIn(@PathVariable UUID id, HttpSession browser, Model model) {
+    String checkIn(@PathVariable UUID id, HttpSession browser, Model model,
+                   @CookieValue(name = BROWSER_COOKIE, required = false) String browserCookie,
+                   HttpServletRequest request, HttpServletResponse response) {
+        ensureBrowserCookie(browserCookie, request, response);
         return checkInPage(id, browser, model);
     }
 
@@ -142,7 +152,9 @@ class AttendanceController {
 
     @PostMapping("/check-in/{id}/location")
     String checkLocation(@PathVariable UUID id, @RequestParam double latitude, @RequestParam double longitude,
-                         @RequestParam double accuracy, HttpSession browser, RedirectAttributes feedback) {
+                         @RequestParam double accuracy, HttpSession browser, RedirectAttributes feedback,
+                         @CookieValue(name = BROWSER_COOKIE, required = false) String browserCookie,
+                         HttpServletRequest request, HttpServletResponse response) {
         browser.removeAttribute(GRANT);
         Instant now = Instant.now();
         var session = sessions.find(id);
@@ -153,8 +165,9 @@ class AttendanceController {
         var assessment = position.assess(session.location(), accuracy, session.radius());
         var verdict = assessment.verdict();
         if (verdict == Location.Verdict.INSIDE) {
-            browser.setAttribute(GRANT, new LocationGrant(id, now.plus(AttendanceSessions.GRANT_DURATION),
-                    addresses.describe(position)));
+            UUID browserId = ensureBrowserCookie(browserCookie, request, response);
+            browser.setAttribute(GRANT, new LocationGrant(id, browserId, now.plus(AttendanceSessions.GRANT_DURATION),
+                    addresses.describe(position, accuracy)));
             return "redirect:/check-in/" + id;
         }
         feedback.addFlashAttribute("locationError", switch (verdict) {
@@ -180,7 +193,7 @@ class AttendanceController {
             return requireLocation(id, feedback);
         }
         try {
-            var result = checkIns.submit(studentId, fullName, session, grant.address(),
+            var result = checkIns.submit(studentId, fullName, session, grant.browserId(), grant.address(),
                     () -> currentGrant(session, browser, Instant.now()) == grant);
             if (result == CheckInService.Result.EXPIRED) {
                 return requireLocation(id, feedback);
@@ -287,7 +300,24 @@ class AttendanceController {
         return null;
     }
 
-    private record LocationGrant(UUID sessionId, Instant expiresAt, String address) {}
+    private static UUID ensureBrowserCookie(String existing, HttpServletRequest request, HttpServletResponse response) {
+        if (existing != null && existing.length() == 36) {
+            try {
+                return UUID.fromString(existing);
+            } catch (IllegalArgumentException invalid) {
+                // Replace a malformed identifier.
+            }
+        }
+        UUID browserId = UUID.randomUUID();
+        boolean secure = request.isSecure() || "https".equalsIgnoreCase(request.getHeader("X-Forwarded-Proto"));
+        var cookie = ResponseCookie.from(BROWSER_COOKIE, browserId.toString())
+                .path(request.getContextPath() + "/check-in").httpOnly(true).secure(secure).sameSite("Lax")
+                .maxAge(Duration.ofDays(1)).build();
+        response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
+        return browserId;
+    }
+
+    private record LocationGrant(UUID sessionId, UUID browserId, Instant expiresAt, String address) {}
 
     public record AttendanceRow(SheetLayout.Student student, String status, String time, String address) {}
 }

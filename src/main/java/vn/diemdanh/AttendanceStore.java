@@ -5,6 +5,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
@@ -73,8 +74,55 @@ class AttendanceStore {
                 utc(now), scope, id.toString());
     }
 
-    boolean addCheckIn(AttendanceSessions.Session session, SheetLayout.Student student, String studentKey,
-                       String address, Instant now, boolean demo) {
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public boolean addBrowserCheckIn(AttendanceSessions.Session session, UUID browserId, SheetLayout.Student student,
+                                     String studentKey, String address, Instant now, boolean demo) {
+        String sessionId = session.id().toString();
+        String browser = browserId.toString();
+        db.update("""
+                INSERT INTO attendance_browser (session_id, browser_id) VALUES (?, ?)
+                ON DUPLICATE KEY UPDATE browser_id = browser_id
+                """, sessionId, browser);
+        String owner = db.queryForObject("""
+                SELECT student_key FROM attendance_browser WHERE session_id = ? AND browser_id = ? FOR UPDATE
+                """, String.class, sessionId, browser);
+        if (owner != null && !owner.equals(studentKey)) {
+            throw new IllegalArgumentException("Trình duyệt này đã dùng để điểm danh cho một MSSV khác trong buổi này.");
+        }
+        boolean recorded = addCheckIn(session, student, studentKey, address, now, demo);
+        if (owner == null) {
+            if (recorded) {
+                db.update("UPDATE attendance_browser SET student_key = ? WHERE session_id = ? AND browser_id = ?",
+                        studentKey, sessionId, browser);
+            } else {
+                db.update("DELETE FROM attendance_browser WHERE session_id = ? AND browser_id = ?", sessionId, browser);
+            }
+        }
+        return recorded;
+    }
+
+    private boolean addCheckIn(AttendanceSessions.Session session, SheetLayout.Student student, String studentKey,
+                               String address, Instant now, boolean demo) {
+        var status = db.query("""
+                SELECT status FROM attendance_check_in
+                WHERE scope_key = ? AND slot = ? AND student_key = ? FOR UPDATE
+                """, (row, index) -> row.getString(1), scope, session.slot(), studentKey).stream().findFirst();
+        if (status.isPresent()) {
+            if (!"MISSING".equals(status.get())) {
+                return false;
+            }
+            return db.update("""
+                    UPDATE attendance_check_in entry
+                    JOIN attendance_session active_session
+                        ON active_session.scope_key = entry.scope_key AND active_session.slot = entry.slot
+                    SET entry.session_id = active_session.session_id, entry.student_id = ?, entry.full_name = ?,
+                        entry.address = ?, entry.checked_in_at = ?, entry.status = 'PENDING', entry.attempts = 0,
+                        entry.next_attempt_at = ?, entry.claim_token = NULL, entry.claim_until = NULL
+                    WHERE entry.scope_key = ? AND entry.student_key = ? AND entry.status = 'MISSING'
+                        AND active_session.session_id = ? AND active_session.closed_at IS NULL AND active_session.ends_at > ?
+                    """, student.id(), student.fullName(), address, utc(now), utc(now), scope,
+                    studentKey, session.id().toString(), utc(now)) == 1;
+        }
         try {
             return db.update("""
                     INSERT INTO attendance_check_in
@@ -96,6 +144,11 @@ class AttendanceStore {
 
     List<Entry> checkIns(String slot) {
         return db.query("SELECT * FROM attendance_check_in WHERE scope_key = ? AND slot = ?", CHECK_IN, scope, slot);
+    }
+
+    List<Entry> syncedCheckIns() {
+        return db.query("SELECT * FROM attendance_check_in WHERE scope_key = ? AND status = 'SYNCED'",
+                CHECK_IN, scope);
     }
 
     List<Entry> due(Instant now) {
@@ -129,7 +182,18 @@ class AttendanceStore {
                 """, attempts, utc(nextAttempt), scope, id, token);
     }
 
-    void saveRoster(AttendanceRoster roster) {
+    @Transactional
+    public void saveRoster(AttendanceRoster roster, List<Entry> previouslySynced) {
+        var cleared = previouslySynced.stream()
+                .filter(entry -> roster.isUnchecked(entry.studentKey(), entry.slot()))
+                .map(entry -> new Object[]{scope, entry.id(), utc(entry.checkedInAt())})
+                .toList();
+        if (!cleared.isEmpty()) {
+            db.batchUpdate("""
+                    UPDATE attendance_check_in SET status = 'MISSING'
+                    WHERE scope_key = ? AND check_in_id = ? AND checked_in_at = ? AND status = 'SYNCED'
+                    """, cleared);
+        }
         String snapshot = json.writeValueAsString(roster);
         db.update("""
                 INSERT INTO attendance_roster_cache (scope_key, snapshot) VALUES (?, ?)

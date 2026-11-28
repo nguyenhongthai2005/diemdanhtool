@@ -95,6 +95,10 @@ Sao chép địa chỉ dạng `https://ten-ngau-nhien.trycloudflare.com` trong l
 5. Vào **Theo dõi điểm danh**, chọn slot để xem số lượt, giờ và khu vực gần đúng. Nếu trạng thái là **Chờ đồng bộ**, ứng dụng đã nhận lượt và sẽ thử ghi lại vào Google Sheets.
 6. Bấm **Đóng buổi** khi kết thúc. Muốn điểm danh slot tiếp theo, mở buổi mới và chia sẻ QR mới. Có thể dùng lại link tunnel nếu tunnel vẫn đang chạy.
 
+Khi cần cho một sinh viên điểm danh lại, bỏ dấu tích đúng MSSV và slot trong Google Sheets rồi bấm **Đồng bộ từ Sheet** ở trang **Theo dõi điểm danh**. App đọc lại toàn bộ tab và đưa các lượt đã đồng bộ có ô bị bỏ tích về **Chưa check-in**. Sinh viên có thể điểm danh lại khi slot tương ứng đang mở. Lượt mới ghi thời gian và địa điểm mới.
+
+Trong một buổi, trình duyệt chỉ có thể gửi lượt check-in cho một MSSV. App nhận diện trình duyệt bằng cookie. Chế độ ẩn danh, trình duyệt khác hoặc việc xóa cookie tạo một phiên nhận diện riêng. Một MSSV vẫn chỉ có một lượt ghi nhận trong slot, trừ khi được mở lại qua **Đồng bộ từ Sheet**.
+
 ## 7. Dừng ứng dụng và xử lý lỗi thường gặp
 
 Dùng `Ctrl+C` tại cửa sổ PowerShell chạy tunnel để dừng link công khai. Dừng ứng dụng bằng lệnh dưới đây. Dữ liệu điểm danh và tài khoản Admin được giữ trong volume MySQL `mysql-data`.
@@ -113,4 +117,6 @@ Nếu chạy demo, bỏ `-f compose.google.yaml` khỏi lệnh. Tránh dùng `do
 | Admin không đọc hoặc ghi được Google Sheets | Kiểm tra đang chạy với `compose.google.yaml`, đúng ID bảng tính, tên tab và đường dẫn JSON. Kiểm tra API đã bật ở project chứa service account và email đó có quyền Editor trên bảng tính. |
 | Không mở được Admin ở cổng 8085 | Kiểm tra Docker Desktop và trạng thái app bằng `docker compose --env-file $config ps`. Nếu cổng bị trùng, thêm `ATTENDANCE_HTTP_PORT=8086` vào `docker.env`, chạy lại lệnh khởi động rồi dùng cổng 8086 cho cả Admin và đích tunnel. |
 
-Dữ liệu địa danh dùng để hiển thị khu vực gần đúng trong Admin được trích từ [GeoNames](https://www.geonames.org/export) theo giấy phép [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Tại Đại học FPT Đà Nẵng, Admin ưu tiên hiển thị tòa Alpha hoặc Gamma gần điểm check-in khi sai số GPS đủ nhỏ để phân biệt hai tòa. Với các vị trí khác ở khu vực đô thị Đà Nẵng, app tra tên địa điểm gần rồi tra tên đường. Nếu dữ liệu chi tiết chưa đủ, app dùng địa danh từ [GeoNames](https://www.geonames.org/export) theo giấy phép [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Việc dò địa danh diễn ra trong ứng dụng.
+
+Hai tệp `osm-da-nang-*.tsv` chứa dữ liệu © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), được lọc từ [bản trích xuất Việt Nam của Geofabrik](https://download.geofabrik.de/asia/vietnam.html) và phân phối theo [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/).

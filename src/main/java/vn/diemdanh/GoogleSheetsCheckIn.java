@@ -47,7 +47,7 @@ final class GoogleSheetsCheckIn implements AutoCloseable {
         if (checkbox.isBoolean() && checkbox.asBoolean()) {
             return false;
         }
-        if (!checkbox.isBoolean() && (!entered.isMissingNode() || !cell.path("formattedValue").asString("").isEmpty())) {
+        if (!isUnchecked(cell)) {
             throw new IOException("The attendance cell is not an empty or boolean cell.");
         }
 
@@ -71,11 +71,15 @@ final class GoogleSheetsCheckIn implements AutoCloseable {
         JsonNode rows = rowsFrom(sheet);
         SheetLayout layout = layoutOf(rows);
         var checkedCells = new HashSet<String>();
+        var uncheckedCells = new HashSet<String>();
         for (var student : layout.students().values()) {
             JsonNode cells = rows.path(student.row() - 1).path("values");
             for (var slot : layout.slots()) {
-                if (cells.path(slot.columnIndex()).at("/userEnteredValue/boolValue").asBoolean(false)) {
+                JsonNode cell = cells.path(slot.columnIndex());
+                if (cell.at("/userEnteredValue/boolValue").asBoolean(false)) {
                     checkedCells.add(slot.column() + student.row());
+                } else if (isUnchecked(cell)) {
+                    uncheckedCells.add(slot.column() + student.row());
                 }
             }
         }
@@ -86,7 +90,14 @@ final class GoogleSheetsCheckIn implements AutoCloseable {
                 + "/edit" + (gid < 0 ? "" : "?gid=" + gid);
         var source = new AttendanceRoster.Source(sheet.at("/properties/title").asString("Google Sheets"),
                 tabProperties.path("title").asString(tab), sheetLink);
-        return new AttendanceRoster(layout, Set.copyOf(checkedCells), source);
+        return new AttendanceRoster(layout, Set.copyOf(checkedCells), source, uncheckedCells);
+    }
+
+    private static boolean isUnchecked(JsonNode cell) {
+        JsonNode entered = cell.path("userEnteredValue");
+        JsonNode checkbox = entered.path("boolValue");
+        return checkbox.isBoolean() ? !checkbox.asBoolean()
+                : entered.isMissingNode() && cell.path("formattedValue").asString("").isEmpty();
     }
 
     private JsonNode readSheet(String fields) throws IOException, InterruptedException {

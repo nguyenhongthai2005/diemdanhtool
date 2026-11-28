@@ -16,6 +16,14 @@ CREATE TABLE IF NOT EXISTS attendance_session (
     INDEX attendance_session_active (scope_key, closed_at, ends_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS attendance_browser (
+    session_id CHAR(36) CHARACTER SET ascii NOT NULL,
+    browser_id CHAR(36) CHARACTER SET ascii NOT NULL,
+    student_key VARCHAR(150) COLLATE utf8mb4_bin,
+    PRIMARY KEY (session_id, browser_id),
+    CONSTRAINT attendance_browser_session FOREIGN KEY (session_id) REFERENCES attendance_session(session_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS attendance_check_in (
     check_in_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     scope_key VARCHAR(255) COLLATE utf8mb4_bin NOT NULL,

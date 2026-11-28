@@ -59,7 +59,7 @@ class CheckInService {
     }
 
     Result submit(String studentId, String fullName, AttendanceSessions.Session session,
-                  String approximateAddress, BooleanSupplier grantValid)
+                  UUID browserId, String approximateAddress, BooleanSupplier grantValid)
             throws IOException, InterruptedException {
         if (studentId.isBlank() || studentId.length() > 40 || fullName.isBlank() || fullName.length() > 150) {
             throw new IllegalArgumentException("Hãy nhập mã sinh viên và họ tên hợp lệ.");
@@ -80,15 +80,16 @@ class CheckInService {
         }
         String key = SheetLayout.normalize(match.student().id());
         var existing = store.findCheckIn(session.slot(), key);
-        if (existing != null) {
+        if (existing != null && existing.status() != Status.MISSING) {
             return existingResult(existing);
         }
         if (snapshot.isChecked(match.student(), match.slot())) {
             return Result.DUPLICATE;
         }
-        boolean inserted = store.addCheckIn(session, match.student(), key, approximateAddress, clock.instant(), demoMode());
+        boolean inserted = store.addBrowserCheckIn(session, browserId, match.student(), key, approximateAddress,
+                clock.instant(), demoMode());
         var entry = store.findCheckIn(session.slot(), key);
-        if (entry == null) {
+        if (entry == null || entry.status() == Status.MISSING) {
             return Result.EXPIRED;
         }
         if (!inserted) {
@@ -108,7 +109,7 @@ class CheckInService {
                 .sorted(Comparator.comparingInt(SheetLayout.Student::row))
                 .map(student -> {
                     var entry = entries.get(SheetLayout.normalize(student.id()));
-                    if (entry != null) {
+                    if (entry != null && entry.status() != Status.MISSING) {
                         return new DashboardRow(student, entry.checkedInAt(), entry.address(), entry.status());
                     }
                     return new DashboardRow(student, null, null,
@@ -129,7 +130,7 @@ class CheckInService {
 
     private RosterRead loadRoster(boolean refresh) throws IOException, InterruptedException {
         if (demoMode()) {
-            return new RosterRead(new AttendanceRoster(previewRoster.current(), Set.of(), null), false);
+            return new RosterRead(new AttendanceRoster(previewRoster.current(), Set.of(), null, Set.of()), false);
         }
         RosterRead current = cachedRoster;
         if (!refresh && current != null) {
@@ -138,8 +139,10 @@ class CheckInService {
         synchronized (rosterLock) {
             if (refresh || cachedRoster == null) {
                 try {
+                    // A check-in that finishes during the fetch must not be reset by that snapshot.
+                    var previouslySynced = store.syncedCheckIns();
                     var live = googleSheets.loadRoster();
-                    store.saveRoster(live);
+                    store.saveRoster(live, previouslySynced);
                     cachedRoster = new RosterRead(live, false);
                 } catch (IOException unavailable) {
                     var saved = cachedRoster == null ? store.cachedRoster() : cachedRoster.roster();
