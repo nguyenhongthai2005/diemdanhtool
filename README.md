@@ -1,86 +1,116 @@
-# Điểm danh bằng QR
+# Hướng dẫn sử dụng DiemDanhTool
 
-## Phase 1 — Kiểm tra vị trí ô trong Google Sheets
+Mỗi buổi điểm danh có một mã QR dùng chung cho cả lớp. Sinh viên quét QR, cấp quyền vị trí rồi nhập mã sinh viên và họ tên. Nếu vị trí hợp lệ và thông tin khớp danh sách, hệ thống tích checkbox ở đúng dòng sinh viên và cột slot. Trang Admin hiển thị số lượt, thời gian và khu vực điểm danh gần đúng.
 
-Cần JDK 21, Maven và MySQL nếu chạy Java trực tiếp. Cấu hình MySQL ở Phase 5, rồi chạy trong thư mục dự án:
+## 1. Cài công cụ và tải mã nguồn
 
-```powershell
-mvn spring-boot:run
-```
-
-Mở [trang thử Phase 1](http://localhost:8085/).
-
-- Để đọc Google Sheet trực tiếp khi khởi động, đặt biến môi trường `SHEET_PREVIEW_ID` bằng ID ở giữa `/d/` và `/edit` trong URL. Phase này đọc CSV của tab `gid=0` và cần file có thể xem qua link.
-- Với dữ liệu mẫu, nhập `SV001`, `Sinh viên Mẫu Một` và chọn `Slot3`. Kết quả là ô `E2`.
-- Để thử dữ liệu thật, mở tab điểm danh trong Google Sheets, chọn **Tệp → Tải xuống → Giá trị được phân tách bằng dấu phẩy (.csv)** rồi nạp file trên trang thử.
-- Hàng 1 cần có tiêu đề `MSSV`, `Họ và tên` và `Slot1` đến `Slot10`. Dòng tổng hợp có thể để trống cả MSSV và họ tên. Các dòng trống giữa danh sách vẫn được tính để giữ số dòng khớp với Sheet.
-- Dữ liệu CSV nạp lên chỉ tồn tại trong phiên thử. Bước này xem trước địa chỉ ô và chưa cập nhật Google Sheets.
-
-Chạy kiểm thử bằng `mvn test`.
-
-## Phase 2 — QR chung và kiểm tra vị trí
-
-1. Mở [trang quản trị](http://localhost:8085/admin) và đăng nhập bằng tên `admin`. Nếu chưa đặt biến môi trường `SPRING_SECURITY_USER_PASSWORD`, Spring Boot tạo mật khẩu tạm và in trong log lúc chạy.
-2. Chọn slot và dán tọa độ lớp từ Google Maps. Có thể dùng dạng số thập phân hoặc độ, phút, giây. Đặt bán kính và thời lượng rồi mở buổi.
-3. Bấm **Mở link check-in để thử** trên cùng máy. Trước khi cấp quyền hoặc khi vị trí không hợp lệ, trang chỉ hiện bước vị trí. Sau khi máy chủ xác nhận vị trí, trình duyệt có ba phút để sử dụng form nhập MSSV và họ tên.
-4. Quay lại Admin và đóng buổi. Mở lại đường dẫn vừa tạo để kiểm tra thông báo buổi đã đóng.
-
-Mỗi chế độ chỉ có một buổi đang mở. Buổi được lưu trong MySQL theo cấu hình ở Phase 5.
-
-QR localhost chỉ mở được từ máy đang chạy web. Để thử trên điện thoại khác, dán địa chỉ HTTPS của tunnel vào mục **Link HTTPS của tunnel** lúc mở buổi. Có thể đặt `ATTENDANCE_PUBLIC_BASE_URL` để điền sẵn địa chỉ trên Admin.
-
-## Phase 3 — Gửi check-in và đánh dấu ô slot
-
-Sau khi vị trí hợp lệ, sinh viên nhập MSSV và họ tên rồi bấm **Check-in**. Máy chủ lấy slot từ buổi đang mở, đối chiếu danh sách và ghi giá trị checkbox `TRUE` vào đúng ô. Ô đã được tích sẽ hiện thông báo đã điểm danh.
-
-Mặc định ứng dụng chạy chế độ `demo` và ghi nhận thử trong phạm vi dữ liệu demo của MySQL. Chế độ này có thể đối chiếu danh sách thật đã nạp qua `SHEET_PREVIEW_ID`, nhưng không cập nhật file Google Sheets.
-
-Để bật ghi thật, bật Google Sheets API trong dự án Google Cloud và cấp quyền **Editor** trên file cho email của service account. Giữ tệp khóa JSON ngoài thư mục dự án, rồi đặt các biến môi trường trước khi chạy server:
+- Cài và mở [Docker Desktop cho Windows](https://docs.docker.com/desktop/setup/install/windows-install/). Docker Compose sẽ chạy cả ứng dụng Java và MySQL trên máy này.
+- Cài Git nếu muốn dùng lệnh bên dưới. Bạn cũng có thể chọn **Code → Download ZIP** trên [GitHub](https://github.com/nguyenhongthai2005/diemdanhtool), giải nén và mở PowerShell tại thư mục chứa `compose.yaml`.
+- Để sinh viên quét QR từ điện thoại, tải [cloudflared cho Windows](https://developers.cloudflare.com/tunnel/downloads/#windows). Chọn **Executable 64-bit** nếu dùng Windows x64, đổi tên file thành `cloudflared.exe` và lưu ngoài thư mục mã nguồn, ví dụ `C:\diemdanhtool-tunnel\cloudflared.exe`.
 
 ```powershell
-$env:ATTENDANCE_WRITE_MODE = 'google'
-$env:ATTENDANCE_SHEET_ID = '<ID của Google Sheet>'
-$env:ATTENDANCE_SHEET_TAB = 'Trang tính1'
-$env:GOOGLE_APPLICATION_CREDENTIALS = '<đường dẫn tuyệt đối tới tệp JSON của service account>'
-mvn spring-boot:run
+git clone https://github.com/nguyenhongthai2005/diemdanhtool.git
+cd diemdanhtool
+docker compose version
 ```
 
-Nếu đang thử trên bản sao, dùng ID của bản sao. Google Sheets nhận dấu tích ở ô slot.
+## 2. Chuẩn bị Google Sheets
 
-## Phase 4 — Theo dõi điểm danh
+Bỏ qua bước này nếu chỉ muốn chạy thử với danh sách mẫu.
 
-Trong Admin, mở **Theo dõi điểm danh**, chọn slot và lọc theo trạng thái. Các ô đã tích từ trước vẫn hiện là đã có trong Sheet. Hàng đó hiển thị dấu gạch ngang ở cột thời gian và địa chỉ khi app chưa có chi tiết.
+1. Trong Google Cloud, bật [Google Sheets API](https://developers.google.com/workspace/guides/enable-apis) trong cùng project với service account.
+2. Trong **IAM & Admin → Service Accounts**, chọn tài khoản rồi vào **Keys → Add key → Create new key → JSON**. Nếu đã có khóa phù hợp, dùng lại tệp JSON đó. [Hướng dẫn tạo khóa](https://docs.cloud.google.com/iam/docs/keys-create-delete).
+3. Mở bảng tính, bấm **Chia sẻ** và cấp quyền **Người chỉnh sửa (Editor)** cho email service account. Bảng tính có thể để chế độ **Hạn chế**.
+4. Đặt tên tab điểm danh là `Trang tính1` để dùng cấu hình mặc định. Hàng đầu tiên cần có đủ `MSSV`, `Họ và tên` và `Slot1` đến `Slot10`. Mỗi sinh viên có một dòng với MSSV duy nhất. Chèn checkbox mặc định vào các ô slot của sinh viên.
+5. Lấy ID bảng tính ở giữa `/d/` và `/edit` trong URL. Giá trị `gid` là ID của tab.
 
-Lượt mới ghi nhận giờ Việt Nam và tên khu vực gần tọa độ check-in trong Admin. Tọa độ không được gửi cho dịch vụ tra địa chỉ. Dữ liệu địa điểm Việt Nam được lọc từ bản trích xuất [GeoNames](https://www.geonames.org/export) theo giấy phép [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Tệp TSV chỉ giữ tọa độ, tên khu vực và một số loại địa danh. Địa chỉ là khu vực gần điểm đo, không phải tên đường hay số nhà.
+## 3. Điền cấu hình và chạy ứng dụng
 
-Nếu Google Sheets lỗi tạm thời, app thử đồng bộ lại và hiện **Chờ đồng bộ**.
+Tạo file cấu hình ngoài thư mục mã nguồn. Ví dụ dưới đây dùng ổ C để có thể chạy trên máy Windows mới. Nếu bạn đã có file cấu hình, dùng đường dẫn file đó thay cho giá trị của `$config`.
 
-## Phase 5 — MySQL và Docker Compose
+```powershell
+New-Item -ItemType Directory -Force C:/diemdanhtool-secrets | Out-Null
+notepad C:/diemdanhtool-secrets/docker.env
+```
 
-Mở Docker Desktop và chạy trong thư mục dự án. Tạo một file cấu hình ngoài thư mục mã nguồn, ví dụ `D:\CODEX\diemdanhtool-secrets\docker.env`, với các biến sau:
+Dán nội dung sau vào `docker.env`, thay các giá trị mẫu rồi lưu dưới dạng UTF-8. Nếu dùng Notepad, kiểm tra tên file là `docker.env` thay vì `docker.env.txt`.
 
 ```dotenv
-ATTENDANCE_DB_PASSWORD=<mật khẩu MySQL cho app>
-MYSQL_ROOT_PASSWORD=<mật khẩu MySQL root riêng>
-ATTENDANCE_ADMIN_SETUP_CODE=<mã thiết lập ngẫu nhiên, ít nhất 24 ký tự>
-ATTENDANCE_SHEET_ID=<ID file Google Sheets>
-ATTENDANCE_GOOGLE_KEY_FILE=<đường dẫn tuyệt đối tới file JSON service account>
+ATTENDANCE_DB_PASSWORD='THAY_MAT_KHAU_MYSQL_CUA_APP'
+MYSQL_ROOT_PASSWORD='THAY_MAT_KHAU_MYSQL_ROOT'
+ATTENDANCE_ADMIN_SETUP_CODE='THAY_BANG_MA_NGAU_NHIEN_IT_NHAT_24_KY_TU'
+ATTENDANCE_SHEET_ID='THAY_ID_BANG_TINH'
+ATTENDANCE_GOOGLE_KEY_FILE='C:/diemdanhtool-secrets/service-account.json'
 ```
 
-Bật bản ghi thật:
+- Đặt hai mật khẩu MySQL riêng. Giữ nguyên thông tin kết nối nếu đang dùng lại volume MySQL đã khởi tạo.
+- `ATTENDANCE_ADMIN_SETUP_CODE` dùng để tạo tài khoản lần đầu. Đặt một mã ngẫu nhiên dài ít nhất 24 ký tự. Sau khi có tài khoản Admin, có thể bỏ dòng này khỏi file.
+- Hai biến cuối chỉ cần khi ghi vào Google Sheets. Sửa đường dẫn JSON theo vị trí thực tế. Giữ cả `docker.env` và file JSON ngoài thư mục mã nguồn.
+- Nếu tab có tên khác `Trang tính1`, thêm dòng dưới đây vào khối `services.app.environment` trong `compose.google.yaml`. Sau đó thêm `ATTENDANCE_SHEET_TAB='Tên tab của bạn'` vào `docker.env`. Đổi tên hiển thị của **file** Google Sheets vẫn dùng được cùng ID.
+
+```yaml
+      ATTENDANCE_SHEET_TAB: "${ATTENDANCE_SHEET_TAB:-Trang tính1}"
+```
+
+Chạy **một** trong hai chế độ dưới đây từ thư mục chứa `compose.yaml`.
+
+**Ghi thật vào Google Sheets**
 
 ```powershell
-docker compose --env-file D:/CODEX/diemdanhtool-secrets/docker.env -f compose.yaml -f compose.google.yaml up -d --build
+$config = 'C:/diemdanhtool-secrets/docker.env'
+docker compose --env-file $config -f compose.yaml -f compose.google.yaml up -d --build
 ```
 
-Bỏ tùy chọn `-f compose.google.yaml` để chạy thử bằng danh sách mẫu. Mở [Admin](http://localhost:8085/admin). Nếu dùng HTTPS tunnel, tiếp tục trỏ tunnel về cổng của app như trước. MySQL chỉ truy cập được bên trong mạng Docker.
+**Chạy thử với dữ liệu mẫu**
 
-Để nghiệm thu, mở một buổi rồi check-in, sau đó chạy `docker compose restart app` với cùng cấu hình. QR vẫn hoạt động trong thời gian buổi còn mở. Admin sẽ yêu cầu đăng nhập lại. MySQL giữ các lượt đã nhận và các lượt đang chờ. Dữ liệu nằm trong volume `mysql-data`. Lệnh thường dùng để dừng app là `docker compose stop`.
+```powershell
+$config = 'C:/diemdanhtool-secrets/docker.env'
+docker compose --env-file $config -f compose.yaml up -d --build
+```
 
-Nếu chạy Java trực tiếp, đặt `ATTENDANCE_DB_URL`, `ATTENDANCE_DB_USER` và `ATTENDANCE_DB_PASSWORD` trỏ tới MySQL trước khi chạy Maven.
+Khi chạy thử, có thể dùng MSSV `SV001` và họ tên `Sinh viên Mẫu Một`. Lượt thử được lưu trong MySQL ở chế độ demo.
 
-## Tài khoản Admin
+## 4. Đăng nhập Admin
 
-Khi chưa có tài khoản, mở [Thiết lập lần đầu](http://localhost:8085/admin/setup). Nhập mã `ATTENDANCE_ADMIN_SETUP_CODE` và tự đặt tên đăng nhập, mật khẩu tối thiểu 12 ký tự. App lưu bản băm BCrypt trong MySQL và khóa trang thiết lập sau khi tạo xong.
+- Lần đầu mở [Thiết lập Admin](http://localhost:8085/admin/setup), nhập mã thiết lập trong `docker.env`, đặt tên đăng nhập và mật khẩu dài ít nhất 12 ký tự.
+- Các lần sau mở [trang Admin](http://localhost:8085/admin) và đăng nhập bằng tài khoản đã tạo. Dùng mục **Đổi mật khẩu** khi cần.
+- Khi ghi thật, kiểm tra mục **Google Sheets** trên Admin để xem tên file, tên tab và số lượng sinh viên. Dùng **Kiểm tra lại kết nối** sau khi sửa danh sách.
 
-Đăng nhập tại [Admin](http://localhost:8085/admin). Dùng **Đổi mật khẩu** trong menu khi cần. Sau khi đổi, mọi phiên Admin cũ phải đăng nhập lại. Mã thiết lập có thể bỏ khỏi cấu hình sau khi tài khoản đã tạo.
+## 5. Mở tunnel HTTPS
+
+Giữ Docker Desktop và ứng dụng đang chạy. Mở một cửa sổ PowerShell riêng, rồi chạy lệnh theo đúng đường dẫn đã lưu `cloudflared.exe`.
+
+```powershell
+& 'C:/diemdanhtool-tunnel/cloudflared.exe' tunnel --url http://127.0.0.1:8085
+```
+
+Sao chép địa chỉ dạng `https://ten-ngau-nhien.trycloudflare.com` trong log. Quick Tunnel cấp địa chỉ tạm thời và cần giữ cửa sổ PowerShell đang chạy trong suốt buổi. Địa chỉ thường đổi khi chạy lại tunnel. Nếu địa chỉ đổi trong buổi, đóng buổi cũ, mở lại cùng slot bằng link mới rồi chia sẻ QR mới. [Tài liệu Cloudflare Quick Tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/).
+
+## 6. Mở buổi và điểm danh
+
+1. Vào [Admin](http://localhost:8085/admin), chọn slot và thời lượng từ 1 đến 120 phút.
+2. Trong [Google Maps](https://www.google.com/maps), bấm chuột phải vào vị trí lớp rồi bấm vào cặp tọa độ để sao chép. Dán vào ô **Tọa độ lớp từ Google Maps** và chọn bán kính từ 25 đến 2.000 m.
+3. Dán địa chỉ HTTPS gốc của tunnel vào ô **Link HTTPS của tunnel**. Giữ tiền tố `https://` và tên miền, bỏ đường dẫn `/admin` hoặc `/check-in/…` nếu có. Bấm **Mở buổi và tạo QR**. Cả lớp dùng chung một QR trong thời gian buổi còn mở.
+4. Sinh viên quét QR bằng điện thoại, bấm **Cho phép vị trí** và cấp quyền khi trình duyệt hỏi. Khi vị trí hợp lệ, form mở để sinh viên nhập MSSV và họ tên. Sinh viên có 3 phút để gửi form sau khi vị trí được xác nhận.
+5. Vào **Theo dõi điểm danh**, chọn slot để xem số lượt, giờ và khu vực gần đúng. Nếu trạng thái là **Chờ đồng bộ**, ứng dụng đã nhận lượt và sẽ thử ghi lại vào Google Sheets.
+6. Bấm **Đóng buổi** khi kết thúc. Muốn điểm danh slot tiếp theo, mở buổi mới và chia sẻ QR mới. Có thể dùng lại link tunnel nếu tunnel vẫn đang chạy.
+
+## 7. Dừng ứng dụng và xử lý lỗi thường gặp
+
+Dùng `Ctrl+C` tại cửa sổ PowerShell chạy tunnel để dừng link công khai. Dừng ứng dụng bằng lệnh dưới đây. Dữ liệu điểm danh và tài khoản Admin được giữ trong volume MySQL `mysql-data`.
+
+```powershell
+$config = 'C:/diemdanhtool-secrets/docker.env'
+docker compose --env-file $config -f compose.yaml -f compose.google.yaml stop
+```
+
+Nếu chạy demo, bỏ `-f compose.google.yaml` khỏi lệnh. Tránh dùng `down -v` nếu muốn giữ dữ liệu.
+
+| Hiện tượng | Cách kiểm tra |
+| --- | --- |
+| Điện thoại mở QR ra `localhost` hoặc báo lỗi | Đảm bảo tunnel đang chạy, dán đúng địa chỉ HTTPS hiện tại trong Admin và tạo lại QR. `localhost` trong QR chỉ dùng để thử trên máy chạy ứng dụng. |
+| Điện thoại báo ngoài vùng hoặc sai số lớn | Bật vị trí chính xác và cấp quyền cho trình duyệt trên điện thoại. Kiểm tra lại tọa độ lớp trên Google Maps. Ứng dụng dùng tọa độ lớp làm tâm và kiểm tra cả sai số của vị trí do điện thoại báo. |
+| Admin không đọc hoặc ghi được Google Sheets | Kiểm tra đang chạy với `compose.google.yaml`, đúng ID bảng tính, tên tab và đường dẫn JSON. Kiểm tra API đã bật ở project chứa service account và email đó có quyền Editor trên bảng tính. |
+| Không mở được Admin ở cổng 8085 | Kiểm tra Docker Desktop và trạng thái app bằng `docker compose --env-file $config ps`. Nếu cổng bị trùng, thêm `ATTENDANCE_HTTP_PORT=8086` vào `docker.env`, chạy lại lệnh khởi động rồi dùng cổng 8086 cho cả Admin và đích tunnel. |
+
+Dữ liệu địa danh dùng để hiển thị khu vực gần đúng trong Admin được trích từ [GeoNames](https://www.geonames.org/export) theo giấy phép [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
